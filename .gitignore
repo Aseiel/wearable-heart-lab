@@ -1,0 +1,11 @@
+# Recordings are personal health data: never commit them.
+*.csv
+*.log
+*.png
+!docs/*.png
+session_*/
+sesja_*/
+klatka/
+h10/
+__pycache__/
+*.pyc
