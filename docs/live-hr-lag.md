@@ -31,8 +31,9 @@ smooths its number, so it trails more when the heart rate is changing fast. It a
 So the MT200 shows that heart rate went up and roughly when, to about 15 s. It cannot place the
 moment to the second, and it gives no beat intervals, so it cannot measure heart-rate variability.
 
-**The E300DL did not follow at all.** Its live heart-rate stream (`06 01`, every 2 s) reported
-65 bpm for the whole recording, while the H10 went from 65 to 102 and back. In this mode the watch
+**The E300DL did not follow at all.** Both of its live heart-rate outputs reported 65 bpm for the
+whole recording: its own stream (`06 01`, every 2 s, 162 readings) and the standard Bluetooth heart
+rate service (`2A37`, 32 readings). Meanwhile the H10 went from 65 to 102 and back. In this mode the watch
 appears to repeat its last spot measurement rather than measure continuously. Do not use its live
 stream to follow changes in heart rate.
 
