@@ -18,8 +18,8 @@ unscaled units and only the H10 reports microvolts.*
 
 | Device | Vendor app | Protocol | Live HR | ECG |
 |---|---|---|---|---|
-| **E300DL** (sold as an "E88"-style ECG watch) | HealthWear | Yucheng YCBT | yes, every 2 s | yes, ~250 samples/s, raw 24-bit |
-| **MT200** | H Band | Veepoo | yes, every 1 s | yes, ~256 samples/s, filtered on the watch |
+| **E300DL** (sold as an "E88"-style ECG watch) | HealthWear | Yucheng YCBT | every 2 s, but it repeats the last spot reading ([does not follow changes](docs/live-hr-lag.md)) | yes, ~250 samples/s, raw 24-bit |
+| **MT200** | H Band | Veepoo | yes, every 1 s, [~13 s behind the H10](docs/live-hr-lag.md) | yes, ~256 samples/s, filtered on the watch |
 | **Polar H10** chest strap | Polar Flow | Polar PMD (public SDK) | yes + beat intervals at 1/1024 s | yes, 130 samples/s, **microvolts** |
 
 Other watches on the same protocols (YCBT: many SmartHealth/HealthWear watches and rings; Veepoo:
@@ -38,6 +38,7 @@ python -u polar_h10.py -t 120                       # H10 ECG + heart rate + bea
 
 python -u record_both.py -t 120                     # ECG on both watches at once, then compare
 python -u record_both.py -t 120 --h10-ecg           # ... plus the H10
+python live_hr_lag.py --ref h10_pulse.csv --watch mt200_pulse.csv   # how far a watch lags the H10
 python -u record_both.py -t 600 --hr-only --h10-ecg # watches optical, H10 ECG as the referee
 python compare_shapes.py "H10=h10_ecg.csv" "E300DL=e300dl_ecg.csv" "MT200=mt200_ecg.csv"
 ```
