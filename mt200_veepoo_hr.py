@@ -107,6 +107,20 @@ async def main(a):
         if not data or data[0] != 0x88:
             return
         t = ts()
+        if a.ecg_24bit:
+            # V80 ring: [0x88][80 x signed 24-bit BE][2-3 trailer bytes, the last one a packet counter];
+            # every 7th packet is short, padded with 0x80 0x80 0x80 (507 samples/s in all)
+            for i in range(1, 1 + 80 * 3, 3):
+                g = bytes(data[i:i + 3])
+                if len(g) < 3 or g == b"\x80\x80\x80":
+                    break
+                v = int.from_bytes(g, "big", signed=True)
+                st["started"] = st["started"] or v != 0
+                if st["started"]:
+                    ecg.writerow([t, st["n"], v])
+                    st["n"] += 1
+            ecg_f.flush()
+            return
         for i in range(1, min(len(data), 238) - 2, 3):
             if data[i] == 0x80:
                 break
@@ -212,6 +226,7 @@ if __name__ == "__main__":
     p.add_argument("--hr-stop", default="d000", help="hex of the stop command (d0 00)")
     p.add_argument("--repeat", type=int, default=0, help="repeat the start every N s (0 = never)")
     p.add_argument("--ecg-csv", help="ECG mode: save the waveform (czas;n;wartosc); --hr-csv gets the heart rate from the ECG")
+    p.add_argument("--ecg-24bit", action="store_true", help="V80 ring: ECG samples are signed 24-bit (the MT200 sends 16-bit)")
     p.add_argument("--password", type=int, default=0)
     p.add_argument("--with-response", action="store_true", help="write with response")
     asyncio.run(main(p.parse_args()))
