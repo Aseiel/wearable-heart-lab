@@ -37,14 +37,16 @@ def analyse(path, mode="ptp"):
     ms = np.arange(-pre, post) / fs * 1000
     cc = np.array([np.corrcoef(bb, tmpl)[0, 1] for bb in beats])
     resid = float(np.median(np.std(beats - tmpl, axis=1)))
-    ok = (rr > 0.3) & (rr < 1.05 * np.median(rr) * 1.25)
-    r = rr[ok]
+    # beat intervals that pass compare_watches' check against the local rhythm; RMSSD only from
+    # neighbouring pairs that both pass, so a missed or extra beat cannot inflate it
+    r = rr[good]
+    pairs = np.diff(rr)[good[:-1] & good[1:]]
     return dict(t=t, xw=xw / scale, fs=fs, ms=ms, tmpl=tmpl, beats=beats, idx=idx,
                 cons=float(np.median(cc)), resid=resid,
                 p=float(np.ptp(tmpl[(ms > -250) & (ms < -60)])),
                 s=float(tmpl[(ms > 0) & (ms < 80)].min()),
                 tw=float(tmpl[(ms > 150) & (ms < 420)].max()),
-                hr=60 / np.median(r), rmssd=1000 * np.sqrt(np.mean(np.diff(r) ** 2)),
+                hr=60 / np.median(r), rmssd=1000 * np.sqrt(np.mean(pairs ** 2)),
                 kept=float(good.mean()), units=r_height, r_rel=float(r_height / scale))
 
 

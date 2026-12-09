@@ -22,10 +22,11 @@ import veepoo
 
 
 def decode_ecg(data: bytearray) -> list:
-    """F0020002: [0x88][80 x signed 24-bit BE][2-3 trailer bytes, the last one a packet counter];
-    every 7th packet is short, padded with 0x80 0x80 0x80 (507 samples/s in all)."""
+    """F0020002, 242 bytes: [0x88][79 x signed 24-bit BE][00 00 00][packet counter];
+    every 7th packet holds only 26 samples and is padded with 0x80 0x80 0x80 (~500 samples/s in all).
+    (Before 2026-12-10 the 00 00 00 was read as an 80th sample: one false zero every 79 samples.)"""
     out = []
-    for i in range(1, 1 + 80 * 3, 3):
+    for i in range(1, 1 + 79 * 3, 3):
         g = bytes(data[i:i + 3])
         if len(g) < 3 or g == b"\x80\x80\x80":
             break

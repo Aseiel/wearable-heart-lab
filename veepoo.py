@@ -14,6 +14,12 @@ Protocol from Gadgetbridge's open code (PR #7100, VeepooConstants / VeepooDevice
     93 01 01 01 start, 93 01 02 00 stop; status every 1 s on F0080002: [3]=1 running, [3]=4 done,
     [5] = heart rate; samples on F0020002. How a sample is packed differs per device, so each
     device script passes its own decoder.
+  - Other tests under 0x93 (read from Veepoo's Android SDK vpprotocol-2.3.99.15, 2026-12-10):
+    93 0A 01/02 skin-conductance "GSR" (see v80_gsr.py), 93 04 01/02 body composition (reply
+    [93][04][1][state 0 measuring, 1 result, 2 failed, 3 busy, 4 low power][progress][contact 0 = on,
+    1 = off]; the result is 14 finished values, BMI to BMR, computed on the device). Neither sends
+    raw impedance or samples: the devices compute everything themselves.
+  - Never send the SDK's "F2 debug" commands: all four erase data and/or settings, or power off.
 
 Output CSVs are ";"-separated with ISO local times:
     raw log   time;channel;opcode;hex;bpm;b0..b19     every frame from the device, split into bytes
