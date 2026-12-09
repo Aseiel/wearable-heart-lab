@@ -20,6 +20,7 @@ unscaled units and only the H10 reports microvolts.*
 |---|---|---|---|---|
 | **E300DL** (sold as an "E88"-style ECG watch) | HealthWear | Yucheng YCBT | every 2 s, but it repeats the last spot reading ([does not follow changes](docs/live-hr-lag.md)) | yes, ~250 samples/s, raw 24-bit |
 | **MT200** | H Band | Veepoo | yes, every 1 s, [~13 s behind the H10](docs/live-hr-lag.md) | yes, ~256 samples/s, filtered on the watch |
+| **V80** ring | H Band | Veepoo | not verified (0 bpm in the one test) | yes, ~500 samples/s, 24-bit |
 | **Polar H10** chest strap | Polar Flow | Polar PMD (public SDK) | yes + beat intervals at 1/1024 s | yes, 130 samples/s, **microvolts** |
 
 Other watches on the same protocols (YCBT: many SmartHealth/HealthWear watches and rings; Veepoo:
@@ -34,6 +35,7 @@ python -u e300dl_ycbt.py --hr  -t 300               # E300DL live heart rate
 python -u e300dl_ycbt.py --ecg -t 60                # E300DL ECG
 python -u mt200_veepoo_hr.py --hr-offset 1 -t 300   # MT200 live heart rate
 python -u mt200_veepoo_hr.py --hr-offset 1 --ecg-csv mt200_ecg.csv -t 120   # MT200 ECG
+python -u v80_veepoo_hr.py --hr-offset 1 --ecg-csv v80_ecg.csv -t 120       # V80 ring ECG
 python -u polar_h10.py -t 120                       # H10 ECG + heart rate + beat intervals
 
 python -u record_both.py -t 120                     # ECG on both watches at once, then compare
@@ -54,14 +56,15 @@ python compare_shapes.py "H10=h10_ecg.csv" "E300DL=e300dl_ecg.csv" "MT200=mt200_
 
 ### Output files
 
-All CSVs are `;`-separated with ISO local times. The column names come from the first, Polish
-version and are kept for compatibility: `czas` = time, `wartosc` = value, `zrodlo` = source.
+All CSVs are `;`-separated with ISO local times. Recordings made before 2026-12-09 have Polish
+column names (`czas` = time, `wartosc` = value, `zrodlo` = source); `compare_watches.py` and the
+scripts built on it read both.
 
 | File | Columns |
 |---|---|
-| pulse | `czas;bpm` (MT200) or `czas;bpm;zrodlo` (E300DL: `yc`, `std`, `ecgmode`; H10: `h10`) |
-| ECG | `czas;n;wartosc`: frame arrival time, running sample number, value (H10 in microvolts) |
-| beat intervals (H10) | `czas;rr_ms` |
+| pulse | `time;bpm` (MT200, V80) or `time;bpm;source` (E300DL: `yc`, `std`, `ecgmode`; H10: `h10`) |
+| ECG | `time;n;value`: frame arrival time, running sample number, value (H10 in microvolts) |
+| beat intervals (H10) | `time;rr_ms` |
 | raw log | every frame in both directions, for protocol work |
 
 ## What the comparison measures
@@ -94,10 +97,12 @@ What one evening of testing showed (one person, at rest):
 - `06 05` = 58 samples of 24-bit signed LE; `06 03` = `[SBP][DBP][HR]` every 2 s (the watch's own estimate).
 - Group `04` pushes need an ACK `04 <cmd> 00`; do not answer `03 14` (status).
 
-**MT200 / Veepoo**: write `F0080003`, notify `F0080002`, 20-byte frames, `A1` (password + clock) first.
+**MT200 and V80 / Veepoo** (shared code in `veepoo.py`): write `F0080003`, notify `F0080002`, 20-byte frames, `A1` (password + clock) first.
 - Live HR: `D0 01`; BPM is byte 1 of each `D0` reply.
 - ECG: `93 01 01 01` start, `93 01 02 00` stop. Samples on `F0020002`: `[0x88][79 x (00, hi, lo) = int16 BE][00][progress %][80 80]`;
   status every second on `F0080002` (`[3]=1` running, `[3]=4` done, `[5]` = HR). One test lasts ~40 s.
+- V80 ECG uses the same commands, but each packet is `[0x88][80 x signed 24-bit BE][trailer]`, ~500 samples/s.
+  The ring advertises only `FEE7` (not the Veepoo service), so the script finds it by its name, `V80`.
 
 **Polar H10 / PMD**: control `FB005C81`, data `FB005C82`. Start ECG `02 00 00 01 82 00 01 01 0E 00`
 (130 Hz, 14 bit), stop `03 00`. Frame: `[00][timestamp u64 LE ns][00][3-byte signed LE microvolts] x 73`.

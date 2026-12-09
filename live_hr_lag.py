@@ -2,7 +2,7 @@
 How far behind the Polar H10 does a watch's live heart rate run, and does it follow at all?
 
 Both devices record at the same time (record_both.py --h10, or polar_h10.py next to a watch script),
-each to a czas;bpm CSV with ISO local times. The watch's lag is the shift that makes its curve sit
+each to a time;bpm CSV with ISO local times. The watch's lag is the shift that makes its curve sit
 closest to the H10's (smallest mean absolute difference over the overlap), searched from 0 to 30 s.
 The H10's own number is the strap's beat detector on a chest ECG, so it is the referee.
 

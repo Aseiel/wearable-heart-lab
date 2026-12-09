@@ -37,10 +37,10 @@ Usage (phone Bluetooth off - the watch takes one connection):
     python -u e300dl_ycbt.py --hr  -t 600 --hr-csv e300dl_pulse.csv
     python -u e300dl_ycbt.py --ecg -t 60  --ecg-csv e300dl_ecg.csv --hr-csv e300dl_pulse.csv
 
-Outputs (";"-separated, ISO local times, like mt200_veepoo_hr.py):
-    raw log   czas;kanal;typ;cmd;len;payload_hex           every frame, both directions
-    puls      czas;bpm;zrodlo                              zrodlo = yc (06 01) / std (2A37) / ecgmode (06 03)
-    ecg       czas;n;wartosc                               n = running sample index, czas = frame arrival
+Outputs (";"-separated, ISO local times, like veepoo.py):
+    raw log   time;channel;type;cmd;len;payload_hex        every frame, both directions
+    pulse     time;bpm;source                              source = yc (06 01) / std (2A37) / ecgmode (06 03)
+    ecg       time;n;value                                 n = running sample index, time = frame arrival
 pip install bleak
 """
 import argparse
@@ -159,17 +159,17 @@ async def main(a):
 
     raw_f = open(a.output, "w", newline="", encoding="utf-8")
     raw = csv.writer(raw_f, delimiter=";")
-    raw.writerow(["czas", "kanal", "typ", "cmd", "len", "payload_hex"])
+    raw.writerow(["time", "channel", "type", "cmd", "len", "payload_hex"])
 
     hr_f = open(a.hr_csv, "w", newline="", encoding="utf-8")
     hr = csv.writer(hr_f, delimiter=";")
-    hr.writerow(["czas", "bpm", "zrodlo"])
+    hr.writerow(["time", "bpm", "source"])
 
     ecg_f = ecg = None
     if a.ecg or a.probe:
         ecg_f = open(a.ecg_csv, "w", newline="", encoding="utf-8")
         ecg = csv.writer(ecg_f, delimiter=";")
-        ecg.writerow(["czas", "n", "wartosc"])
+        ecg.writerow(["time", "n", "value"])
 
     state = {"n": 0, "ecg_frames": 0, "first_ecg": None, "last_ecg": None}
     asm = {CMD_CH: Assembler(), STREAM_CH: Assembler()}
@@ -362,8 +362,8 @@ if __name__ == "__main__":
     mode.add_argument("--hr", action="store_true", help="live HR (default)")
     mode.add_argument("--ecg", action="store_true", help="ECG waveform (+ whatever HR the watch reports)")
     p.add_argument("-o", "--output", default="e300dl_raw.csv", help="log of every frame")
-    p.add_argument("--hr-csv", default="e300dl_pulse.csv", help="czas;bpm;zrodlo")
-    p.add_argument("--ecg-csv", default="e300dl_ecg.csv", help="czas;n;wartosc")
+    p.add_argument("--hr-csv", default="e300dl_pulse.csv", help="time;bpm;source")
+    p.add_argument("--ecg-csv", default="e300dl_ecg.csv", help="time;n;value")
     p.add_argument("--no-std-hr", dest="std_hr", action="store_false",
                    help="don't log the standard 2A37 heart-rate channel")
     p.add_argument("--hr-start", default="0309:010102",

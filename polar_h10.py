@@ -20,9 +20,9 @@ The strap wakes only when its electrodes touch wet skin; dry or off the chest it
     python -u polar_h10.py -t 600 --no-ecg              # HR + RR only
 
 Outputs (";"-separated, ISO local times, like the watch scripts):
-    --ecg-csv  czas;n;wartosc        wartosc in microvolts, czas = frame arrival
-    --hr-csv   czas;bpm;zrodlo       zrodlo = h10
-    --rr-csv   czas;rr_ms            every beat interval the strap reports
+    --ecg-csv  time;n;value          value in microvolts, time = frame arrival
+    --hr-csv   time;bpm;source       source = h10
+    --rr-csv   time;rr_ms            every beat interval the strap reports
 """
 import argparse
 import asyncio
@@ -72,13 +72,13 @@ def make_client(dev) -> BleakClient:
 async def main(a):
     dev = await find(a.address, a.name)
     hr_f = open(a.hr_csv, "w", newline="", encoding="utf-8")
-    hr = csv.writer(hr_f, delimiter=";"); hr.writerow(["czas", "bpm", "zrodlo"])
+    hr = csv.writer(hr_f, delimiter=";"); hr.writerow(["time", "bpm", "source"])
     rr_f = open(a.rr_csv, "w", newline="", encoding="utf-8")
-    rrw = csv.writer(rr_f, delimiter=";"); rrw.writerow(["czas", "rr_ms"])
+    rrw = csv.writer(rr_f, delimiter=";"); rrw.writerow(["time", "rr_ms"])
     ecg_f = ecg = None
     if a.ecg:
         ecg_f = open(a.ecg_csv, "w", newline="", encoding="utf-8")
-        ecg = csv.writer(ecg_f, delimiter=";"); ecg.writerow(["czas", "n", "wartosc"])
+        ecg = csv.writer(ecg_f, delimiter=";"); ecg.writerow(["time", "n", "value"])
     st = {"n": 0, "frames": 0, "first": None, "last": None, "dev_t0": None, "dev_t1": None}
 
     def on_hr(_, data: bytearray):

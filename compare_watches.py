@@ -18,9 +18,15 @@ import datetime as dt
 import numpy as np
 
 
+# Recordings made before 2026-12-09 have the first version's Polish column names.
+OLD_COLUMNS = {"czas": "time", "wartosc": "value", "zrodlo": "source", "kanal": "channel", "typ": "type"}
+
+
 def read_csv(path):
     with open(path, encoding="utf-8") as f:
-        return list(csv.DictReader(f, delimiter=";"))
+        r = csv.DictReader(f, delimiter=";")
+        r.fieldnames = [OLD_COLUMNS.get(c, c) for c in r.fieldnames or []]
+        return list(r)
 
 
 def t_of(s):
@@ -29,15 +35,15 @@ def t_of(s):
 
 def load_bpm(path, source=None):
     rows = read_csv(path)
-    if source and rows and "zrodlo" in rows[0]:
+    if source and rows and "source" in rows[0]:
         for src in (source if isinstance(source, tuple) else (source,)):
-            picked = [r for r in rows if r["zrodlo"] == src]
+            picked = [r for r in rows if r["source"] == src]
             if picked:
                 rows = picked
                 break
         else:
             rows = []
-    t = np.array([t_of(r["czas"]) for r in rows])
+    t = np.array([t_of(r["time"]) for r in rows])
     v = np.array([float(r["bpm"]) for r in rows])
     keep = (v >= 30) & (v <= 220)
     return t[keep], v[keep]
@@ -49,8 +55,8 @@ def ecg_to_hr(path):
 
     rows = read_csv(path)
     n = np.array([int(r["n"]) for r in rows])
-    x = np.array([float(r["wartosc"]) for r in rows])
-    arr = np.array([t_of(r["czas"]) for r in rows])
+    x = np.array([float(r["value"]) for r in rows])
+    arr = np.array([t_of(r["time"]) for r in rows])
     # Samples arrive in frames stamped with the arrival time; the last sample of each frame was
     # the newest when it was sent. A line through (n_last, arrival) gives the true sample clock.
     # The stream can pause (the MT200 stops for 2-6 s when one 40-s test ends and the next starts),
@@ -386,11 +392,11 @@ def main(a):
 
 if __name__ == "__main__":
     p = argparse.ArgumentParser(description="MT200 vs E300DL (vs Polar H10) heart rate, ECG as referee")
-    p.add_argument("--mt200", help="mt200_veepoo_hr.py --hr-csv output (czas;bpm)")
-    p.add_argument("--e300dl", help="e300dl_ycbt.py --hr-csv output (czas;bpm;zrodlo)")
-    p.add_argument("--ecg", help="e300dl_ycbt.py --ecg-csv output (czas;n;wartosc)")
-    p.add_argument("--mt200-ecg", help="mt200_veepoo_hr.py --ecg-csv output (czas;n;wartosc)")
-    p.add_argument("--h10", help="polar_h10.py --hr-csv output (czas;bpm;zrodlo)")
-    p.add_argument("--h10-ecg", help="polar_h10.py --ecg-csv output (czas;n;wartosc, microvolts)")
+    p.add_argument("--mt200", help="mt200_veepoo_hr.py --hr-csv output (time;bpm)")
+    p.add_argument("--e300dl", help="e300dl_ycbt.py --hr-csv output (time;bpm;source)")
+    p.add_argument("--ecg", help="e300dl_ycbt.py --ecg-csv output (time;n;value)")
+    p.add_argument("--mt200-ecg", help="mt200_veepoo_hr.py --ecg-csv output (time;n;value)")
+    p.add_argument("--h10", help="polar_h10.py --hr-csv output (time;bpm;source)")
+    p.add_argument("--h10-ecg", help="polar_h10.py --ecg-csv output (time;n;value, microvolts)")
     p.add_argument("-o", "--out", default="comparison")
     main(p.parse_args())
