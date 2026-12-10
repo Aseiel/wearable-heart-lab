@@ -83,6 +83,19 @@ skips those frames.
 
 ## Does the GSR test actually use impedance?
 
+The ring has **three different measurements** that are easy to mix up:
+
+| what | how | electrodes | what leaves over BLE |
+|---|---|---|---|
+| finger blood volume (ch 0x82, this doc) | **optical** (LED light into the finger) | none | raw stream, ~50 Hz, one hand |
+| GSR / skin moisture % | **electrode skin impedance** (low power, local) | inner (under the ring) | finished score only, ~1 per 27 s |
+| body composition / BMI | **electrode bioimpedance** (high freq, whole body) | inner **+ outer** (circuit through the other hand) | finished numbers only |
+
+The "blood flow / blood volume" finding in this document is only about **channel 0x82**, the live
+optical stream. It never meant the GSR or body-composition tests are optical. Those two are the
+electrode measurements; this section is about the GSR one.
+
+
 Most likely yes: the ring's GSR number is built on **electrode skin impedance**, not just the green
 light. The evidence, all from the decompressed firmware plus the TI datasheet:
 
