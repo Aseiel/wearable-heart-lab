@@ -57,7 +57,7 @@ def decode(body):
 
 
 # ---------- capture ----------
-async def capture(address, seconds, out_samples):
+async def capture(address, seconds, out_samples, hold=0):
     import veepoo
     from bleak import BleakScanner, BleakClient
     dev = await BleakScanner.find_device_by_address(address, timeout=20.0)
@@ -95,10 +95,19 @@ async def capture(address, seconds, out_samples):
         await send(veepoo.frame(0xA0)); await asyncio.sleep(0.4)
         await ppg_on(prime=True)
         print(f"capturing {seconds}s -- sit still, hand resting, ring hand relaxed ...")
-        end = time.time() + seconds
-        last = 0; ka = time.time()
+        if hold:
+            print("  >>> breathe normally; I will tell you when to HOLD <<<")
+        start = time.time(); end = start + seconds
+        last = 0; ka = start; said = set()
+        hold_a, hold_b = 15, 15 + hold        # breath-hold window (wall seconds)
         while time.time() < end:
-            await asyncio.sleep(1.0)
+            await asyncio.sleep(0.5)
+            el = time.time() - start
+            if hold:
+                if el >= hold_a and "hold" not in said:
+                    print(f"\n  ===== HOLD YOUR BREATH NOW for ~{hold}s (stay still) =====\n"); said.add("hold")
+                if el >= hold_b and "breathe" not in said:
+                    print("\n  ===== breathe normally again =====\n"); said.add("breathe")
             n = len(series[0x80])
             if n != last:
                 print(f"  {int(end - time.time()):3d}s left  0x80 samples={n}")
@@ -256,6 +265,34 @@ def find_diastolic(tmpl, vpg):
     vseg = vpg[lo:hi]
     return lo + int(np.argmax(vseg))   # shoulder (max upslope in diastole)
 
+def select_window(filt, fs, period, win_s=22.0, step_s=3.0):
+    """return (segment, (lo_s,hi_s)) = the ~win_s stretch with the steadiest beat
+    shape (lowest ensemble spread) -- isolates a breath-hold / motion-free window.
+    Uses the GLOBAL period for peak gating and rejects any window whose beat count
+    disagrees with it (guards against double-period mis-detection)."""
+    n = len(filt); w = int(win_s * fs)
+    if period is None or n <= int((win_s + 5) * fs):
+        return filt, (0.0, n / fs)
+    md = 0.6 * period
+    expect = win_s / period
+    best = None
+    for lo in range(0, n - w + 1, int(step_s * fs)):
+        seg = filt[lo:lo + w]
+        pk = detect_peaks(seg, fs, min_dist_s=md)
+        if not (0.7 * expect <= len(pk) <= 1.4 * expect):   # HR must match global
+            continue
+        mean, sd, Tb, nb = ensemble_beat(seg, pk)
+        if mean is None or not (0.75 * period <= Tb <= 1.25 * period):
+            continue
+        q = float(np.mean(sd))
+        if best is None or q < best[0]:
+            best = (q, lo, seg)
+    if best is None:
+        return filt, (0.0, n / fs)
+    _, lo, seg = best
+    return seg, (lo / fs, (lo + w) / fs)
+
+
 def estimate_period(filt, fs):
     """true beat period (s) by autocorrelation -- immune to the diastolic peak
     that fools a local-maxima detector into counting 2 beats per pulse."""
@@ -282,11 +319,12 @@ def analyse(series, height_cm, age):
     sig = np.asarray(series[ch], float)
     sig = sig - np.polyval(np.polyfit(np.arange(len(sig)), sig, 1), np.arange(len(sig)))
     filt = bandpass(sig, FS, BP_LO, BP_HI)
-    period = estimate_period(filt, FS)
+    period = estimate_period(filt, FS)            # robust HR from the whole capture
+    filt, win = select_window(filt, FS, period)   # steadiest segment (e.g. breath-hold)
     min_dist = 0.6 * period if period else 0.33   # keep only the systolic peak per beat
     peaks = detect_peaks(filt, FS, min_dist_s=min_dist)
-    if len(peaks) < 12:
-        sys.exit(f"only {len(peaks)} beats on 0x{ch:02x} -- need a longer, stiller capture")
+    if len(peaks) < 8:
+        sys.exit(f"only {len(peaks)} beats on 0x{ch:02x} -- need a longer, stiller capture or fewer artefacts")
     mean, sd, Tbeat, nbeats = ensemble_beat(filt, peaks)
     if mean is None:
         sys.exit("not enough clean beats -- recapture, keep the hand still")
@@ -304,7 +342,7 @@ def analyse(series, height_cm, age):
 
     quality_sd = float(np.mean(sd))      # 0 = identical beats, >~0.12 = noisy/variable
     good_beat = quality_sd <= 0.12
-    res = {"channel": f"0x{ch:02x}", "hr": hr, "Tbeat": Tbeat, "nbeats": nbeats,
+    res = {"channel": f"0x{ch:02x}", "window_s": win, "hr": hr, "Tbeat": Tbeat, "nbeats": nbeats,
            "sys_i": sys_i, "dia_i": dia_i, "t": t, "mean": mean, "sd": sd,
            "vpg": vpg, "apg": apg, "quality_sd": quality_sd, "good_beat": good_beat}
 
@@ -428,6 +466,8 @@ def main():
     ap.add_argument("--csv", help="analyse a saved per-sample CSV instead of capturing")
     ap.add_argument("--address", default="C0:0B:FE:A3:6E:14")
     ap.add_argument("--seconds", type=int, default=90)
+    ap.add_argument("--breathhold", type=int, default=0,
+                    help="prompt a breath-hold of N s mid-capture (0 = off); analyses the steadiest window")
     ap.add_argument("--height-cm", type=float, default=None)
     ap.add_argument("--age", type=int, default=None)
     ap.add_argument("-o", "--out", default="v80_stiffness")
@@ -436,12 +476,16 @@ def main():
     if args.csv:
         series = load_samples(args.csv)
     else:
-        series = asyncio.run(capture(args.address, args.seconds, args.out + "_samples.csv"))
+        secs = args.seconds
+        if args.breathhold:
+            secs = max(args.seconds, 15 + args.breathhold + 8)
+        series = asyncio.run(capture(args.address, secs, args.out + "_samples.csv", hold=args.breathhold))
 
     res = analyse(series, args.height_cm, args.age)
 
     print("\n=== arterial-stiffness proxies (screening only) ===")
-    print(f"channel {res['channel']}  beats {res['nbeats']}  HR {res['hr']:.0f} bpm")
+    print(f"channel {res['channel']}  beats {res['nbeats']}  HR {res['hr']:.0f} bpm"
+          f"  (window {res['window_s'][0]:.0f}-{res['window_s'][1]:.0f}s)")
     if "dT_ms" in res: print(f"dT sys->dia   {res['dT_ms']:.0f} ms")
     if "SI" in res:    print(f"Stiffness Index {res['SI']:.1f} m/s")
     if "RI" in res:    print(f"Reflection Index {res['RI']:.0f} %")
