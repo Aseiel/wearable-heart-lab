@@ -43,6 +43,9 @@ SAY = {
     "dry": "everything DRY: ring on, finger of the other hand resting on the outer electrode",
     "sham": "slide the ring along and back WITHOUT wetting (same handling as the wet step), "
             "then the other finger back on the outer electrode",
+    "firmdry": "DRY finger of the other hand on the outer electrode, press FIRMLY and keep that pressure",
+    "firmwet": "lift the finger, WET it (water), put it back and press with the SAME firm pressure",
+    "firmdry2": "lift the finger, DRY it well on a towel, put it back and press with the SAME firm pressure",
     "wetring": "WET the finger UNDER the ring (slide the ring along, wet the skin, slide it back), "
                "then the other finger back on the outer electrode",
 }
