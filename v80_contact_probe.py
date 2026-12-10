@@ -40,6 +40,11 @@ SAY = {
     "light": "finger ON the electrode, LIGHT touch",
     "firm": "finger ON, press FIRMLY",
     "wet": "WET finger ON the electrode (moisten it first)",
+    "dry": "everything DRY: ring on, finger of the other hand resting on the outer electrode",
+    "sham": "slide the ring along and back WITHOUT wetting (same handling as the wet step), "
+            "then the other finger back on the outer electrode",
+    "wetring": "WET the finger UNDER the ring (slide the ring along, wet the skin, slide it back), "
+               "then the other finger back on the outer electrode",
 }
 
 
@@ -61,6 +66,7 @@ async def record(a):
 
     def on_any(sender, data: bytearray):
         t = loop.time() - state["t0"] if state["t0"] is not None else -1.0
+        state["last_rx"] = loop.time()
         ch = getattr(sender, "uuid", str(sender))
         log.writerow([veepoo.ts(), f"{t:.3f}", state["phase"], ch, data.hex()])
         if ch == veepoo.NOTIFY and data and data[0] == veepoo.OP_ECG and len(data) > 3 and data[1] == 1 \
@@ -104,10 +110,26 @@ async def record(a):
                 state["phase"] = phase_at(t)
                 if state["phase"] != last:
                     last = state["phase"]
-                    print(f"\n========  {t:5.1f} s   NOW: {SAY[last]}  ========\n")
+                    print(f"\n========  {t:5.1f} s   NOW: {SAY.get(last, last)}  ========\n")
                 if state["done"]:
                     state["done"] = False         # one test lasts ~40 s; keep it running
                     await send(start, "0x93 next ECG measurement")
+                # the ring sends a status frame every second during ECG. It goes silent when it ends
+                # the test on its own (seen after ~10 s with no finger on the outer electrode) or
+                # when a weak link stalls without Windows reporting a disconnect. Restart the test
+                # once; if it stays silent, the link is gone.
+                silent = loop.time() - state.get("last_rx", state["t0"])
+                if silent > 5:
+                    if state.get("restarted_at") and loop.time() - state["restarted_at"] < 10:
+                        if silent > 8:
+                            print(f"\n!!! Still silent after a restart at {t:.0f} s: the link is lost. "
+                                  "Run again with the ring closer to the PC.\n")
+                            break
+                    else:
+                        print(f"\n!!! The ring went silent at {t - 5:.0f} s. FINGER BACK ON THE OUTER "
+                              "ELECTRODE - restarting the ECG test.\n")
+                        state["restarted_at"] = loop.time()
+                        await send(start, "0x93 ECG restart")
                 await asyncio.sleep(0.25)
         except (KeyboardInterrupt, asyncio.CancelledError):
             pass
@@ -181,8 +203,12 @@ if __name__ == "__main__":
     p.add_argument("-a", "--address")
     p.add_argument("-o", "--output", default="v80_contact.csv")
     p.add_argument("--quiet", action="store_true", help="do not print every non-ECG frame")
+    p.add_argument("--phases", help="own phases as name:seconds,... e.g. dry:45,wetring:60 "
+                                    "(names with a prompt: off light firm wet dry sham wetring)")
     p.add_argument("--analyse", metavar="CSV", help="only analyse an earlier log")
     a = p.parse_args()
+    if a.phases:
+        PHASES[:] = [(n, int(s)) for n, s in (x.split(":") for x in a.phases.split(","))]
     if not a.analyse:
         asyncio.run(record(a))
     analyse(a.analyse or a.output)
