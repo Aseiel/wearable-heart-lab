@@ -81,6 +81,34 @@ skips those frames.
   number per test (~27 s). It took over the sensor for the whole test (no PPG meanwhile), zigzagged by
   ~15 points between consecutive tests and did not rise during emotion in our run.
 
+## Does the GSR test actually use impedance?
+
+Most likely yes: the ring's GSR number is built on **electrode skin impedance**, not just the green
+light. The evidence, all from the decompressed firmware plus the TI datasheet:
+
+- The chip is a **TI AFE4950** (firmware string `TI4950_charge_led_start`). Per TI's datasheet its ECG
+  chain "can also be used to continuously monitor the impedance between a pair of electrodes at low
+  power". That electrode-pair impedance is the **only** impedance method the chip has, and it is the
+  textbook basis of GSR / skin conductance.
+- The firmware has a dedicated `ALG_GSR` algorithm (`GSR_Init`, `ALG_GSR RUN start/end`), separate
+  from the PPG, SpO2 and blood-sugar algorithms.
+- Its samples arrive through the **electrode (ECG) data path**: the receiver that handles multi-channel
+  ECG samples also range-checks GSR samples (`gsr len error`, `gsr sample error`), i.e. GSR rides the
+  same electrode front-end as the ECG, not the optical PPG path.
+- Empirically, the moisture % followed **wetness of the skin under the ring** and ignored the outer
+  electrode, which fits a local measurement across the **inner** electrodes (the ones pressed against
+  the finger), while the whole-body bioimpedance test (body composition) is the one that needs the
+  outer electrode to complete the circuit through the other hand.
+
+The green LED is on during the test as well (the firmware has a combined `EcgGreenFlag` "ECG + green"
+mode), so an optical channel probably runs alongside the impedance one. We never see the raw GSR
+samples — only the finished score — so this is a strong inference from the sample path, the algorithm
+and the chip's capabilities, not a direct measurement of the raw impedance.
+
+**What this does not give us:** the impedance is measured and consumed on-chip. Only the finished
+moisture / emotion / sympathetic numbers leave over Bluetooth (~one set per 27 s test), never the raw
+conductance trace, so it cannot be used as a live EDA signal. See the list above.
+
 ## How the raw stream is reached
 
 Commands (20-byte Veepoo frames on `F0080003`, after `A1` password + clock):
