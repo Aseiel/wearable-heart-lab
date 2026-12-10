@@ -97,10 +97,23 @@ own metric, not a derived guess:
 | (emocje / nastrój) | emotion / mood | `emotion` | data[5] |
 | (wilgotność skóry) | skin moisture % | `skin_moisture` | data[6] |
 
-What we have **not** proven is how the firmware computes these from the raw impedance/optical samples -
-those samples never leave the ring. We prove only that we read out the same finished values the app
-shows. "EDA" remains our scientific name for this impedance-based measurement; the app's own name for
-it is the sympathetic-activation score.
+**What we have not proven** (important): we read out the same finished bytes the app shows, and no
+more. We do **not** know:
+
+- the **formula** - how the firmware turns the raw impedance/optical samples into these numbers (the
+  raw samples never leave the ring, so it is a black box);
+- what the numbers **physically mean** - "aktywacja współczulnego układu nerwowego" is the app's
+  *label* for byte 8; we proved we read that byte, not that its value is a valid measure of real
+  sympathetic nervous-system activity. No independent reference (e.g. a lab EDA/HRV device) was ever
+  compared against it.
+
+Treat `cortisol` (data[9..10]) with particular caution: no ring can measure blood cortisol optically
+or electrically, so that field is a vendor estimate, not a real hormone reading.
+
+So the honest frame: we reverse-engineered the app's own output and reproduce it faithfully, but
+whether these scores are physiologically meaningful is unproven and the algorithm behind them is
+unknown. "EDA" is our scientific name for the impedance *modality*; it is not a claim that the ring's
+score is a validated EDA measurement.
 
 ## Does the GSR test actually use impedance?
 
