@@ -207,6 +207,9 @@ PHASE_SAY = {
     "recover": "sit down and keep still; your pulse is still up",
     "wet": "slide the ring along, WET the skin under it, slide it back",
     "wetcalm": "sit still, breathe slowly; skin under the ring WET",
+    "plainwater": "slide the ring along, wet the skin under it with PLAIN TAP water, slide it back; sit still",
+    "saltwater": "slide the ring along, wet the skin under it with SALTY water (dissolve salt in water), "
+                 "slide it back; sit still",
 }
 
 
@@ -282,8 +285,8 @@ async def live(a, address, setup, one_test, summary, loop, pulse_read):
                                 pterm = (dp / 4.0) if dp is not None else 0.0   # +4 bpm  ~ +1
                                 mterm = dm / 6.0                                 # +6 %    ~ +1
                                 score = max(0, min(10, round(pterm + mterm)))
-                                dps = f"{dp:+d}bpm" if dp is not None else "  -  "
-                                ar = f"dP{dps} dM{dm:+d}%  ->{score:2d}/10"
+                                dps = f"{dp:+.0f}bpm" if dp is not None else "  -  "
+                                ar = f"dP{dps} dM{dm:+.0f}%  ->{score:2d}/10"
                             print(f"{veepoo.ts()[11:19]}  {n:4d}  {ph:9}{bpm!s:>6}{r['emotion']:8d}{r['sns_activation']:8d}"
                                   f"  {m:3d} %{'#' * (m // 6):<8}{ar:>18}")
                         else:

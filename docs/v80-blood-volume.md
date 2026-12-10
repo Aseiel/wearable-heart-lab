@@ -81,6 +81,27 @@ skips those frames.
   number per test (~27 s). It took over the sensor for the whole test (no PPG meanwhile), zigzagged by
   ~15 points between consecutive tests and did not rise during emotion in our run.
 
+## What the app calls these, and what we decode
+
+The vendor app (H Band / H Ring) never shows the clinical words "EDA" or "GSR". It presents the GSR
+test's result as wellness scores. The Polish UI labels the main one **"aktywacja współczulnego układu
+nerwowego"** (sympathetic nervous system activation), alongside a mood / emotion score.
+
+That sympathetic-activation value is exactly the byte our decoder reads as `sns_activation` (byte 8 of
+the `93 0A` result), and in testing it matched the number the app displayed. So we reproduce the app's
+own metric, not a derived guess:
+
+| app label (PL) | app meaning | our decoded field | result byte |
+|---|---|---|---|
+| aktywacja współczulnego układu nerwowego | sympathetic nervous system activation | `sns_activation` | data[8] |
+| (emocje / nastrój) | emotion / mood | `emotion` | data[5] |
+| (wilgotność skóry) | skin moisture % | `skin_moisture` | data[6] |
+
+What we have **not** proven is how the firmware computes these from the raw impedance/optical samples -
+those samples never leave the ring. We prove only that we read out the same finished values the app
+shows. "EDA" remains our scientific name for this impedance-based measurement; the app's own name for
+it is the sympathetic-activation score.
+
 ## Does the GSR test actually use impedance?
 
 The ring has **three different measurements** that are easy to mix up:
