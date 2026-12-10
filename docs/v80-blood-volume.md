@@ -156,6 +156,27 @@ and the chip's capabilities, not a direct measurement of the raw impedance.
 moisture / emotion / sympathetic numbers leave over Bluetooth (~one set per 27 s test), never the raw
 conductance trace, so it cannot be used as a live EDA signal. See the list above.
 
+## All four signals in one run (combined mode)
+
+Running `v80_eda_live.py --moisture` alternates a GSR test with a PPG window, so one capture carries
+**all four** readings: finger blood volume, pulse, PPG pulse size (the three optical signals), and the
+GSR moisture %.
+
+![One run with blood volume, pulse, PPG pulse size and GSR moisture](v80-combined-run.png)
+
+*Calm / emotion / recover, ~6 min. Top three panels are the continuous optical signals; the bottom
+panel is the GSR moisture score (one point per ~50 s). Grey bands mark the GSR tests.*
+
+The figure also shows **why this combined mode is a compromise**: each GSR test takes the sensor for
+~27 s (grey bands), during which there is no PPG, and the stream needs several seconds to settle again
+afterwards. So the pulse trace is full of gaps (and the lone ~130 bpm point is a settling glitch, not a
+real beat), and the blood-volume panel is dominated by restart transients. Moisture also zig-zags
+(61 → 46 → 34 → 45 → 27 → 44 → 26) without tracking the phase.
+
+For actually tracking emotion, run PPG **continuously** (no `--moisture`): that gives the clean
+pulse-rise and blood-volume curves in the figures above. Use the combined mode only when you also want
+the slow moisture number alongside.
+
 ## How the raw stream is reached
 
 Commands (20-byte Veepoo frames on `F0080003`, after `A1` password + clock):
