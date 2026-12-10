@@ -9,3 +9,7 @@ klatka/
 h10/
 __pycache__/
 *.pyc
+
+# Vendor firmware blobs (LZMA2-compressed, signed, not our code): never commit
+firmware/
+*.bin

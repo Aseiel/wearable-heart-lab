@@ -20,7 +20,7 @@ unscaled units and only the H10 reports microvolts.*
 |---|---|---|---|---|
 | **E300DL** (sold as an "E88"-style ECG watch) | HealthWear | Yucheng YCBT | every 2 s, but it repeats the last spot reading ([does not follow changes](docs/live-hr-lag.md)) | yes, ~250 samples/s, raw 24-bit |
 | **MT200** | H Band | Veepoo | yes, every 1 s, [~13 s behind the H10](docs/live-hr-lag.md) | yes, ~256 samples/s, filtered on the watch |
-| **V80** ring | H Band | Veepoo | not verified (0 bpm in the one test) | yes, ~500 samples/s, 24-bit |
+| **V80** ring | H Band | Veepoo | yes, `D0` every 1 s, plus raw PPG at 50 samples/s ([blood-volume signal](docs/v80-blood-volume.md)) | yes, ~500 samples/s, 24-bit |
 | **Polar H10** chest strap | Polar Flow | Polar PMD (public SDK) | yes + beat intervals at 1/1024 s | yes, 130 samples/s, **microvolts** |
 
 Other watches on the same protocols (YCBT: many SmartHealth/HealthWear watches and rings; Veepoo:
@@ -103,6 +103,8 @@ What one evening of testing showed (one person, at rest):
   status every second on `F0080002` (`[3]=1` running, `[3]=4` done, `[5]` = HR). One test lasts ~40 s.
 - V80 ECG uses the same commands, but each packet is `[0x88][80 x signed 24-bit BE][trailer]`, ~500 samples/s.
   The ring advertises only `FEE7` (not the Veepoo service), so the script finds it by its name, `V80`.
+- V80 raw PPG: `D0 01` + `93 01 01 01`, then `F3 <type> 01` for types 1..8, resent every ~8 s. Frames on `F0020002`:
+  `[channel 0x80..0x86][50 x signed 24-bit BE][0x80 padding][4-byte tail]`. See [docs/v80-blood-volume.md](docs/v80-blood-volume.md).
 
 **Polar H10 / PMD**: control `FB005C81`, data `FB005C82`. Start ECG `02 00 00 01 82 00 01 01 0E 00`
 (130 Hz, 14 bit), stop `03 00`. Frame: `[00][timestamp u64 LE ns][00][3-byte signed LE microvolts] x 73`.
